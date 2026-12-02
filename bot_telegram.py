@@ -19,13 +19,18 @@ client = genai.Client()
 
 def buscar_portal_estagio(empresa: str) -> str:
     prompt = f"""
-    Encontre o link oficial e direto para inscrição em vagas de estágio,
-    programa de estágio ou banco de talentos da empresa: {empresa} (Brasil).
-    Retorne de forma limpa e direta para leitura no celular:
-    1. Plataforma de recrutamento (ex: Gupy, Workday, Greenhouse, Site Próprio).
-    2. Link exato da página de inscrição ou carreiras.
-    3. Observação curta se há programa de estágio ou banco de talentos aberto.
-    Não invente URLs; use apenas links reais encontrados na busca.
+    Pesquise o portal oficial de carreiras, programa de estágio ou banco de talentos da empresa: "{empresa}" (no Brasil).
+    
+    Regras obrigatórias de resposta:
+    - Se encontrar o link oficial: responda exatamente neste modelo:
+      O site de carreira é: [LINK_EXATO]
+      Plataforma: [Ex: Gupy, Workday, Greenhouse, Site Próprio]
+      Status: [Ex: Banco de talentos aberto / Programa de estágio ativo / Página geral de carreiras]
+      
+    - Se NÃO encontrar um site oficial de carreiras ou inscrição de estágio confiável para essa empresa: responda APENAS:
+      Não encontrei o site de carreiras oficial para "{empresa}". Tente verificar o nome completo da empresa ou buscar diretamente no LinkedIn / Gupy.
+
+    Nunca invente URLs. Use estritamente links reais encontrados na busca do Google.
     """
 
     try:
@@ -37,19 +42,18 @@ def buscar_portal_estagio(empresa: str) -> str:
                 temperature=0.1,
             ),
         )
-        return response.text or "Não encontrei um link oficial claro para essa empresa."
+        return response.text or f'Não encontrei o site de carreiras oficial para "{empresa}".'
     except Exception as erro:
         if "429" in str(erro) or "RESOURCE_EXHAUSTED" in str(erro):
-            return "⚠️ Limite da API do Gemini atingido no momento (Erro 429). Tente novamente em alguns minutos."
-        return f"❌ Erro na busca: {erro}"
+            return "⚠️ Limite da API atingido no momento. Aguarde alguns instantes e tente novamente."
+        return f"❌ Erro ao buscar o site: {erro}"
 
 
 @bot.message_handler(commands=["start", "help"])
 def boas_vindas(message):
     bot.reply_to(
         message,
-        "Olá! Envie o nome de qualquer empresa (ex: EY Brasil, Banco do Brasil, Nubank) "
-        "e eu busco o portal oficial de estágio ou banco de talentos para você."
+        "Olá! Digite o nome da empresa que você quer se candidatar (ex: EY Brasil, Banco do Brasil, Nubank):"
     )
 
 
@@ -59,13 +63,19 @@ def responder_empresa(message):
     if not empresa:
         return
 
-    msg_espera = bot.reply_to(message, f"🔍 Buscando portal de estágio para *{empresa}*...", parse_mode="Markdown")
+    msg_espera = bot.reply_to(
+        message,
+        f"🔍 Procurando o site de carreira de *{empresa}*...",
+        parse_mode="Markdown"
+    )
     resultado = buscar_portal_estagio(empresa)
+
+    texto_final = f"{resultado}\n\nDigite o nome de outra empresa quando quiser:"
 
     bot.edit_message_text(
         chat_id=message.chat.id,
         message_id=msg_espera.message_id,
-        text=resultado,
+        text=texto_final,
         disable_web_page_preview=True
     )
 
